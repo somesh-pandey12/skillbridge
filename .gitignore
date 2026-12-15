@@ -1,0 +1,64 @@
+# ==== Environment variables 
+.env
+.env.local
+.env.production
+.env.*.local
+client/.env
+server/.env
+ai-service/.env
+
+# ==== Node.js / React (client + server) ====
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+.npm
+
+# ==== Python (ai-service) ====
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.uv/
+
+# ==== Editor / OS files ====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ==== Vite build cache ====
+.vite/
+
+# ==== Misc ====
+*.pem
+.cache/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Environment variables — NEVER commit these
+.env
+.env.local
+*.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Build outputs
+dist/
+build/
+
+# Editor/OS
+.DS_Store
+.vscode/
+*.log
