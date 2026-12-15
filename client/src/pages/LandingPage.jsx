@@ -7,7 +7,17 @@ export default function LandingPage() {
     [show, reveal] = useState(false),
     [busy, setBusy] = useState(false);
   const messages = {
-    auth_failed: 'Google sign-in was cancelled or expired. Please try again.',
+    auth_failed: 'Google sign-in failed. Check the deployed callback and backend version.',
+    oauth_host: 'The login host and Google callback differ. Check the API and callback URLs.',
+    oauth_session: 'The sign-in session could not be verified. Retry in one tab with cookies enabled.',
+    oauth_incomplete: 'Incomplete response from Google. Start sign-in again.',
+    oauth_denied: 'Google access was denied. Check consent and test-user access.',
+    oauth_provider: 'Could not complete the Google request. Check the provider settings.',
+    oauth_database: 'Could not load or save the account. Check the database connection.',
+    oauth_token: 'Google token exchange failed. Check the web client settings.',
+    invalid_client: 'Google rejected the client credentials. Check the web client ID and secret.',
+    invalid_grant: 'Google rejected the sign-in code. Start a fresh login.',
+    redirect_uri_mismatch: 'The callback URL differs from the registered Google redirect URI.',
     email_exists:
       'This email already has a password account. Sign in with your SkillBridge password.',
     unverified: 'Choose a Google account with a verified email.',

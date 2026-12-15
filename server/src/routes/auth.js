@@ -14,26 +14,45 @@ router.get('/providers', (req, res) =>
 );
 if (google.enabled) {
   require('../config/passport');
-  router.get(
-    '/google',
-    authLimiter,
-    passport.authenticate('google', {
-      scope: ['profile', 'email'],
-      prompt: 'select_account',
-      session: false,
-    }),
-  );
+  const start = passport.authenticate('google', {
+    scope: ['profile', 'email'],
+    prompt: 'select_account',
+    session: false,
+  });
+
+  function fail(res, reason) {
+    console.warn('Google OAuth:', reason);
+    return redirectError(res, reason);
+  }
+
+  router.get('/google', authLimiter, (req, res, next) => {
+    const target = new URL(google.callback);
+    if (req.get('host') !== target.host || req.protocol !== target.protocol.slice(0, -1)) {
+      return fail(res, 'oauth_host');
+    }
+    res.set('Cache-Control', 'no-store');
+    return start(req, res, next);
+  });
+
   router.get('/google/callback', (req, res, next) => {
-    if (req.query.error || !req.query.code || !req.query.state)
-      return redirectError(res, 'auth_failed');
-    passport.authenticate('google', { session: false }, (err, user, info) => {
-      if (err || !user)
-        return redirectError(
-          res,
-          ['unverified', 'email_exists'].includes(info?.code)
-            ? info.code
-            : 'auth_failed',
-        );
+    res.set('Cache-Control', 'no-store');
+    if (req.query.error) {
+      return fail(res, req.query.error === 'access_denied' ? 'oauth_denied' : 'oauth_provider');
+    }
+    if (!req.query.code || !req.query.state) return fail(res, 'oauth_incomplete');
+    passport.authenticate('google', { session: false }, (err, user, info, status) => {
+      if (err) {
+        const code = err.code || err.oauthError?.code;
+        if (['invalid_client', 'invalid_grant', 'redirect_uri_mismatch'].includes(code)) {
+          return fail(res, code);
+        }
+        if (/Mongo|Mongoose|ValidationError/.test(err.name)) return fail(res, 'oauth_database');
+        return fail(res, err.name === 'TokenError' ? 'oauth_token' : 'oauth_provider');
+      }
+      if (!user) {
+        if (status === 403) return fail(res, 'oauth_session');
+        return fail(res, ['unverified', 'email_exists'].includes(info?.code) ? info.code : 'oauth_provider');
+      }
       req.user = user;
       return authController.googleCallback(req, res);
     })(req, res, next);

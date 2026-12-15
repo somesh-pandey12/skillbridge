@@ -12,5 +12,5 @@ test('Google redirects and state validation', { skip: !base }, async () => {
   assert.ok(url.searchParams.get('state'));
   assert.match(start.headers.get('set-cookie'), /HttpOnly/);
   const invalid = await get('/auth/google/callback?code=sample&state=bad');
-  assert.match(invalid.headers.get('location'), /auth_failed/);
+  assert.match(invalid.headers.get('location'), /oauth_session/);
 });
