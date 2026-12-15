@@ -15,9 +15,9 @@ export default function CoverLetter() {
         Object.fromEntries(new FormData(e.currentTarget)),
       );
       set(data.letter);
-    } catch {
+    } catch (error) {
       toast.error(
-        'Letter unavailable. Check your Groq configuration or retry later.',
+        error.response?.data?.message || 'Cannot reach the Node server. Check port 5000.', {duration: 9000},
       );
     } finally {
       wait(false);

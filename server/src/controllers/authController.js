@@ -17,10 +17,13 @@ exports.register = async (req, res) => {
     if (!name || !email || !password) {
       return res
         .status(400)
-        .json({ message: 'Name, email aur password required hain' });
+        .json({ message: 'Name, email and password are required.' });
     }
 
-    const exists = await User.findOne({ email });
+    const exists = await User.findOne({ email }).collation({
+      locale: 'en',
+      strength: 2,
+    });
     if (exists)
       return res.status(400).json({ message: 'Email already registered' });
 
@@ -35,40 +38,49 @@ exports.register = async (req, res) => {
     const token = signToken(user._id);
     res.json({ token, user: { name: user.name, email: user.email } });
   } catch (err) {
-    res
-      .status(500)
-      .json({
-        message:
-          err.code === 11000
-            ? 'Email already registered'
-            : 'Authentication failed',
-      });
+    res.status(500).json({
+      message:
+        err.code === 11000
+          ? 'Email already registered'
+          : 'Authentication failed',
+    });
   }
 };
 
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).collation({
+      locale: 'en',
+      strength: 2,
+    });
 
     if (!user || !user.password)
-      return res.status(400).json({ message: 'Invalid email or password' });
+      return res
+        .status(400)
+        .json({
+          message:
+            'Check your email and password. If you registered with Google, use Continue with Google.',
+        });
 
     const match = await bcrypt.compare(password, user.password);
     if (!match)
-      return res.status(400).json({ message: 'Invalid email or password' });
+      return res
+        .status(400)
+        .json({
+          message:
+            'Check your email and password. If you registered with Google, use Continue with Google.',
+        });
 
     const token = signToken(user._id);
     res.json({ token, user: { name: user.name, email: user.email } });
   } catch (err) {
-    res
-      .status(500)
-      .json({
-        message:
-          err.code === 11000
-            ? 'Email already registered'
-            : 'Authentication failed',
-      });
+    res.status(500).json({
+      message:
+        err.code === 11000
+          ? 'Email already registered'
+          : 'Authentication failed',
+    });
   }
 };
 exports.getMe = (req, res) => {

@@ -11,7 +11,7 @@ key = os.environ["AI_SERVICE_KEY"]
 if len(key) < 32:
     raise RuntimeError("AI_SERVICE_KEY needs at least 32 characters")
 
-app = FastAPI(title="SkillBridge AI")
+app = FastAPI(title="SkillBridge")
 
 
 @app.middleware("http")

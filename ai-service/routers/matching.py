@@ -109,37 +109,54 @@ Be specific and helpful. Keep it under 150 words.""",
         }
 
 
-@router.post("/cover-letter")
-async def generate_cover_letter(data: dict):
+def complete(messages, limit):
+    if not client:
+        raise HTTPException(503, "GROQ_API_KEY is missing in ai-service/.env.")
     try:
-        company = data.get("company", "")
-        role = data.get("role", "")
-        skills = data.get("skills", "")
-        experience = data.get("experience", "")
-
-        completion = client.chat.completions.create(
-            model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"""Write a professional cover letter for:
-Company: {company}
-Role: {role}
-Skills: {skills}
-Experience: {experience}
-
-Make it compelling, professional, and personalized.
-3 paragraphs. No placeholders. Ready to send.""",
-                }
-            ],
-            temperature=0.7,
-            max_tokens=600,
+        response = client.chat.completions.create(
+            model=os.getenv("GROQ_MODEL", "").strip() or "llama-3.3-70b-versatile",
+            messages=messages,
+            temperature=0.5,
+            max_tokens=limit,
         )
+        content = response.choices[0].message.content
+    except Exception as error:
+        status = getattr(error, "status_code", None)
+        code = getattr(error, "code", None)
+        if status == 401:
+            detail = "Groq rejected GROQ_API_KEY. Check ai-service/.env."
+        elif status == 403:
+            detail = "Groq denied access. Check project permissions."
+        elif status == 429:
+            detail = "Groq rate limit reached. Check usage and retry later."
+        elif status == 404 or code in ("model_decommissioned", "model_not_found"):
+            detail = "Groq model unavailable. Check GROQ_MODEL."
+        elif status in (400, 422):
+            detail = "Groq rejected the request. Check model settings and input length."
+        elif type(error).__name__ in ("APIConnectionError", "APITimeoutError"):
+            detail = "FastAPI could not reach Groq. Check network connectivity."
+        else:
+            detail = "Text generation failed. Check the AI service logs."
+        import logging
+        logging.getLogger("uvicorn.error").warning("Groq failure: %s, HTTP %s", type(error).__name__, status)
+        raise HTTPException(429 if status == 429 else 502, detail) from None
+    if not content:
+        raise HTTPException(502, "Groq returned no text. Retry later.")
+    return content.strip()
 
-        return {"letter": completion.choices[0].message.content}
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail="AI request failed")
+@router.post("/cover-letter")
+def generate_cover_letter(data: dict):
+    fields = [str(data.get(k) or "").strip()[:1500] for k in ("company", "role", "skills", "experience")]
+    if not all(fields):
+        raise HTTPException(422, "Complete all four fields.")
+    company, role, skills, experience = fields
+    prompt = f"Company: {company}\nRole: {role}\nSkills: {skills}\nExperience: {experience}"
+    messages = [
+        {"role": "system", "content": "Draft a short professional cover letter using only the supplied facts. Avoid placeholders and invented achievements."},
+        {"role": "user", "content": prompt},
+    ]
+    return {"letter": complete(messages, 600)}
 
 
 @router.post("/skill-gap")
@@ -209,50 +226,18 @@ async def get_jobs():
 
 
 @router.post("/chat")
-async def somu_chat(data: dict):
-    try:
-        message = data.get("message", "")
-        history = data.get("history", [])
-
-        messages = [
-            {
-                "role": "system",
-                "content": """You are Somu, a friendly and expert AI career assistant for CareerLens AI platform.
-You help students and professionals with:
-- Resume improvement tips
-- Company-specific interview preparation (Google, Microsoft, Amazon, Flipkart etc.)
-- LeetCode and DSA topic recommendations  
-- Skill gap analysis and career guidance
-- Internship and job search strategies in India
-
-Be concise, friendly, and practical. Use emojis occasionally.
-Format responses with bullet points when listing items.
-Keep responses under 150 words unless detailed explanation is needed.""",
-            }
-        ]
-
-        for h in history[-6:]:
-            if h.get("role") in ["user", "assistant"]:
-                messages.append({"role": h["role"], "content": h["content"]})
-
-        messages.append({"role": "user", "content": message})
-
-        completion = client.chat.completions.create(
-            model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            messages=messages,
-            temperature=0.7,
-            max_tokens=500,
-        )
-
-        return {"reply": completion.choices[0].message.content}
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail="AI request failed")
-
-
-# ─────────────────────────────────────────────────────────────
-# NEW: Pinecone job-matching endpoints (this was the missing 20%)
-# ─────────────────────────────────────────────────────────────
+def somu_chat(data: dict):
+    message = str(data.get("message") or "").strip()
+    if not message:
+        raise HTTPException(422, "Enter a question.")
+    messages = [{"role": "system", "content": "You are Somu, the SkillBridge career assistant. Give practical resume, job and interview guidance in the user's language."}]
+    history = data.get("history")
+    if isinstance(history, list):
+        for row in history[-6:]:
+            if isinstance(row, dict) and row.get("role") in ("user", "assistant") and isinstance(row.get("content"), str):
+                messages.append({"role": row["role"], "content": row["content"][:2000]})
+    messages.append({"role": "user", "content": message[:4000]})
+    return {"reply": complete(messages, 500)}
 
 
 @router.post("/index-job")

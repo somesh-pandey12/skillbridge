@@ -23,7 +23,9 @@ const { generalLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
 
-// Connect to MongoDB
+process.env.CLIENT_URL = new URL(process.env.CLIENT_URL).origin;
+const clientPromise = connectDB();
+const { MongoStore } = require('connect-mongo');
 
 app.set('trust proxy', 1);
 
@@ -38,6 +40,12 @@ app.use(helmet());
 app.use(express.json());
 app.use(
   session({
+    name: 'sb.oauth',
+    store: MongoStore.create({
+      clientPromise,
+      collectionName: 'oauth_sessions',
+      ttl: 600,
+    }),
     secret: process.env.JWT_SECRET,
     cookie: {
       httpOnly: true,
@@ -66,16 +74,14 @@ const PORT = process.env.PORT || 5000;
 app.use((err, req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE')
     return res.status(413).json({ message: 'Maximum file size is 5 MB.' });
-  res
-    .status(400)
-    .json({
-      message:
-        err.message === 'Choose a PDF, PNG or JPG'
-          ? err.message
-          : 'Invalid request.',
-    });
+  res.status(400).json({
+    message:
+      err.message === 'Choose a PDF, PNG or JPG'
+        ? err.message
+        : 'Invalid request.',
+  });
 });
-connectDB().then(() =>
+clientPromise.then(() =>
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   }),

@@ -6,7 +6,7 @@ export default function Header() {
       <div>
         <Link className="brand" to="/dashboard">
           <img src="/favicon.svg" alt="" />
-          SkillBridge AI
+          SkillBridge
         </Link>
         <nav>
           <Link to="/progress">History</Link>

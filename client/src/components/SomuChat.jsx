@@ -35,24 +35,17 @@ export default function SomuChat() {
         ...prev,
         { role: 'assistant', content: data.reply },
       ]);
-    } catch {
+    } catch (error) {
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: "Sorry, I'm having trouble connecting. Please try again! 🔄",
+          content: error.response?.data?.message || 'Cannot reach the Node server. Check port 5000.',
         },
       ]);
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatMessage = (text) => {
-    return text
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/•/g, '•')
-      .replace(/\n/g, '<br/>');
   };
 
   return (
@@ -77,7 +70,7 @@ export default function SomuChat() {
             <div>
               <p className="text-white font-semibold text-sm">Somu</p>
               <p className="text-violet-200 text-xs">
-                AI Career Assistant • Online
+                SkillBridge Career Assistant
               </p>
             </div>
             <div className="ml-auto w-2 h-2 bg-green-400 rounded-full animate-pulse" />
@@ -101,10 +94,9 @@ export default function SomuChat() {
                       ? 'bg-violet-600 text-white rounded-br-sm'
                       : 'bg-white/8 text-gray-200 rounded-bl-sm border border-white/5'
                   }`}
-                  dangerouslySetInnerHTML={{
-                    __html: formatMessage(msg.content),
-                  }}
-                />
+                >
+                  <span className="whitespace-pre-wrap">{msg.content.replaceAll('**', '')}</span>
+                </div>
               </div>
             ))}
 

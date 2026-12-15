@@ -6,11 +6,20 @@ export default function LandingPage() {
   const [signup, toggle] = useState(false),
     [show, reveal] = useState(false),
     [busy, setBusy] = useState(false);
+  const messages = {
+    auth_failed: 'Google sign-in was cancelled or expired. Please try again.',
+    email_exists:
+      'This email already has a password account. Sign in with your SkillBridge password.',
+    unverified: 'Choose a Google account with a verified email.',
+    google_disabled:
+      'Google sign-in is not configured on the server. You can use email instead.',
+  };
+  const query = new URLSearchParams(location.search);
   const [error, setError] = useState(
-    location.search.includes('expired')
+    query.has('expired')
       ? 'Session expired. Sign in again.'
-      : location.search.includes('auth_failed')
-        ? 'Google sign-in failed. Try your email.'
+      : Object.hasOwn(messages, query.get('error'))
+        ? messages[query.get('error')]
         : '',
   );
   if (localStorage.getItem('token'))
@@ -40,7 +49,7 @@ export default function LandingPage() {
       <section className="intro">
         <strong className="brand">
           <img src="/favicon.svg" alt="" />
-          SkillBridge AI
+          SkillBridge
         </strong>
         <div>
           <small>CAREER WORKSPACE</small>
@@ -76,6 +85,30 @@ export default function LandingPage() {
               ? 'Start with your email and a secure password.'
               : 'Sign in to continue to your workspace.'}
           </p>
+          <a className="ghost" href={api.defaults.baseURL + '/auth/google'}>
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76A6.6 6.6 0 0 1 12 18.64a6.6 6.6 0 0 1-6.16-4.56H2.18v2.84A11 11 0 0 0 12 23Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.08a6.6 6.6 0 0 1 0-4.16V7.08H2.18a11 11 0 0 0 0 9.84Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.36c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.55 10.55 0 0 0 12 1a11 11 0 0 0-9.82 6.08l3.66 2.84A6.6 6.6 0 0 1 12 5.36Z"
+              />
+            </svg>
+            Continue with Google
+          </a>
+          <div className="my-5 flex items-center gap-3 text-sm text-slate-500">
+            <span className="flex-1 border-t" />or use email<span className="flex-1 border-t" />
+          </div>
           {signup && (
             <label>
               Full name
@@ -119,11 +152,7 @@ export default function LandingPage() {
             {busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
             <ArrowRight />
           </button>
-          {import.meta.env.VITE_GOOGLE_ENABLED === 'true' && (
-            <a className="ghost" href={api.defaults.baseURL + '/auth/google'}>
-              Continue with Google
-            </a>
-          )}
+
           <p>
             {signup ? 'Already registered?' : 'New to SkillBridge?'}{' '}
             <button

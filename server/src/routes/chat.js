@@ -3,6 +3,23 @@ const auth = require('../middleware/auth');
 const axios = require('../config/ai');
 const { aiLimiter } = require('../middleware/rateLimiter');
 
+function explain(error, res) {
+  const status = error.response?.status;
+  const detail = error.response?.data?.detail;
+  let message = 'AI service unreachable. Check port 8000 and AI_SERVICE_URL.';
+  if (status === 401 || status === 403) {
+    message = 'AI service rejected the server. Match AI_SERVICE_KEY in both .env files.';
+  } else if (status === 404) {
+    message = 'AI route missing. AI_SERVICE_URL must not end in /api.';
+  } else if (status) {
+    message = typeof detail === 'string' ? detail : 'Check the FastAPI logs.';
+  } else if (error.code === 'ECONNABORTED') {
+    message = 'AI service timed out. Retry shortly.';
+  }
+  console.warn('AI request failed', status || error.code);
+  return res.status(status === 429 ? 429 : 503).json({message});
+}
+
 router.post('/somu', auth, aiLimiter, async (req, res) => {
   try {
     const { message, history } = req.body;
@@ -13,8 +30,7 @@ router.post('/somu', auth, aiLimiter, async (req, res) => {
     );
     res.json({ reply: aiResponse.data.reply });
   } catch (err) {
-    console.error('Chat error:', err.message);
-    res.status(500).json({ reply: "I'm having trouble. Try again!" });
+    return explain(err, res);
   }
 });
 
@@ -28,8 +44,7 @@ router.post('/interview-questions', auth, aiLimiter, async (req, res) => {
     );
     res.json(aiResponse.data);
   } catch (err) {
-    console.error('Interview questions error:', err.message);
-    res.status(500).json({ message: err.message });
+    return explain(err, res);
   }
 });
 
@@ -43,8 +58,7 @@ router.post('/interview-feedback', auth, aiLimiter, async (req, res) => {
     );
     res.json(aiResponse.data);
   } catch (err) {
-    console.error('Interview feedback error:', err.message);
-    res.status(500).json({ message: err.message });
+    return explain(err, res);
   }
 });
 
@@ -55,8 +69,7 @@ router.post('/cover-letter', auth, aiLimiter, async (req, res) => {
     });
     res.json(aiResponse.data);
   } catch (err) {
-    console.error('Cover letter error:', err.message);
-    res.status(500).json({ message: err.message });
+    return explain(err, res);
   }
 });
 
